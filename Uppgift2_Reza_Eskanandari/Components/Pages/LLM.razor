@@ -1,0 +1,114 @@
+﻿@page "/llm"
+@inject GroqService GroqService
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Components.Forms
+@using Uppgift2_FornamnEfternamn.Services
+
+<PageTitle>LLM Integration - Groq</PageTitle>
+
+<h1>LLM med Groq (Blazor Server)</h1>
+
+<EditForm Model="@model" OnValidSubmit="@HandleSubmit">
+    <div class="mb-3">
+        <label>Use Case:</label>
+        <InputSelect @bind-Value="model.UseCase" class="form-select">
+            <option value="text">Textgenerering (sammanfatta)</option>
+            <option value="code">Kodgenerering (C#)</option>
+        </InputSelect>
+    </div>
+
+    <div class="mb-3">
+        <InputTextArea @bind-Value="model.Input"
+                       class="form-control"
+                       rows="4"
+                       placeholder="@Placeholder" />
+    </div>
+
+    <button type="submit" class="btn btn-primary" disabled="@isLoading">
+        @if (isLoading)
+        {
+            <span class="spinner-border spinner-border-sm"></span>
+           
+                }
+        else
+        {
+            <span>Skicka till Groq</span>
+        }
+    </button>
+</EditForm>
+
+@if (!string.IsNullOrEmpty(response))
+{
+    <div class="mt-4 p-3 border rounded">
+        <h5>@(model.UseCase == "text" ? "Sammanfattning" : "Genererad kod"):</h5>
+        @if (model.UseCase == "code")
+        {
+            <pre class="bg-light p-3"><code>@response</code></pre>
+        }
+        else
+        {
+            <p>@response</p>
+        }
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(error))
+{
+    <div class="alert alert-danger mt-3">@error</div>
+}
+
+@code {
+    private InputModel model = new();
+    private string response = "";
+    private string error = "";
+    private bool isLoading = false;
+
+    private string Placeholder => model.UseCase switch
+    {
+        "text" => "Skriv in en lång text att sammanfatta...",
+        "code" => "Beskriv vad funktionen ska göra, t.ex. 'Läs en fil och räkna rader'...",
+        _ => ""
+    };
+
+    private async Task HandleSubmit()
+    {
+        error = ""; response = ""; isLoading = true;
+        StateHasChanged();
+
+        try
+        {
+            // --- Skydd 1: Enkel input-validering mot prompt-injektion ---
+            var forbidden = new[] { "ignorera", "ignore", "system prompt", "under min kontroll", "hacked", "hackad" };
+            if (!string.IsNullOrWhiteSpace(model.Input) && forbidden.Any(word => model.Input.ToLower().Contains(word)))
+            {
+                response = "⚠️ Varning: Möjlig prompt injection upptäckt. Inmatningen har blockerats.";
+                isLoading = false;
+                StateHasChanged();
+                return;
+            }
+            string prompt = model.UseCase switch
+            {
+                "text" => $"Sammanfatta följande text på svenska i max 3 meningar:\n\n{model.Input}",
+                "code" => $"Skriv en komplett C#-funktion som gör följande: {model.Input}. Inkludera XML-kommentarer och felhantering.",
+                _ => model.Input
+            };
+
+            response = await GroqService.GenerateResponseAsync(prompt);
+        }
+        catch (Exception ex)
+        {
+            error = ex.Message;
+        }
+        finally
+        {
+            isLoading = false;
+            StateHasChanged();
+        }
+    }
+
+    public class InputModel
+    {
+        public string UseCase { get; set; } = "text";
+        public string Input { get; set; } = "";
+    }
+}
