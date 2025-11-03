@@ -104,8 +104,3 @@ Meta AI: Llama 3.1 License – https://ai.meta.com/llama/license/
 EU AI Act Summary – https://digital-strategy.ec.europa.eu/en/policies/european-ai-strategy
 
 
----
-
-Om du vill kan jag även skriva **ett förslag på `.gitignore`** som är färdigt för Blazor + API-nycklar, så att du inte råkar checka in hemliga nycklar på GitHub.  
-
-Vill du att jag gör det?
